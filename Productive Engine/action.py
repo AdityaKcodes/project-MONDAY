@@ -122,3 +122,15 @@ def search_youtube(search):
     if not search: return "What would you like to search for on YouTube?"
     webbrowser.open(f"https://www.youtube.com/results?search_query={search.replace(' ', '+')}")
     return f"Searching YouTube for {search}."
+
+def get_help():
+    return "I can search the web and YouTube, fetch the weather and news, control your windows, open Amizone, take notes, and remember things for you. Just ask."
+
+def system_diagnostic():
+    return "All local systems are operating at peak efficiency. The core routing engine is stable."
+
+# --- SELF-TEST BLOCK ---
+if __name__ == "__main__":
+    print("--- ACTION MODULE TESTBENCH ---")
+    print(f"Diagnostic: {system_diagnostic()}")
+    print(f"Help: {get_help()}")

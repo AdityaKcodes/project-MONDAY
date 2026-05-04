@@ -48,3 +48,17 @@ def listen_for_command():
     except Exception as e:
         print(f"Error in listener: {e}")
         return None
+    
+    # --- SELF-TEST BLOCK ---
+if __name__ == "__main__":
+    import threading
+    print("--- VOICE MODULE TESTBENCH ---")
+    test_event = threading.Event()
+    
+    speak("Voice module diagnostics initialized. Please say a test phrase.", test_event)
+    test_result = listen_for_command()
+    
+    if test_result:
+        speak(f"I heard you say: {test_result}", test_event)
+    else:
+        print("Test failed: No audio detected.")
