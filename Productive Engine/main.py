@@ -1,5 +1,10 @@
 import action as actions_module
+from rich.console import Console
+from rich.panel import Panel
+from rich.text import Text
+
 import brain, voice, sys, threading, queue, time
+console=Console()
 
 def worker_thread(task_queue, history, is_speaking_event, system_busy_event):
     print("Worker thread started.")
@@ -20,7 +25,7 @@ def worker_thread(task_queue, history, is_speaking_event, system_busy_event):
             # CONTINUITY
             # ==========================================
             if pending_action == "youtube_search":
-                print(f"DEBUG: Executing pending YouTube search for: {cmd_text}")
+                # print(f"DEBUG: Executing pending YouTube search for: {cmd_text}")
                 response_message = actions_module.search_youtube(cmd_text)
                 pending_action = None # Clear memory after doing it
                 handled_locally = True
@@ -33,16 +38,16 @@ def worker_thread(task_queue, history, is_speaking_event, system_busy_event):
                     voice.speak("MONDAY shutting down.", is_speaking_event)
                     break
                 elif "open youtube" in cmd_text:
-                    print("DEBUG: Caught locally -> YouTube")
+                    # print("DEBUG: Caught locally -> YouTube")
                     response_message = "What would you like to search for on YouTube?"
                     pending_action = "youtube_search" # Set short term memory!
                     handled_locally = True
                 elif "open notepad" in cmd_text:
-                    print("DEBUG: Caught locally -> Notepad")
+                    # print("DEBUG: Caught locally -> Notepad")
                     response_message = actions_module.open_notepad()
                     handled_locally = True
                 elif "help" in cmd_text or "what can you do" in cmd_text:
-                    print("DEBUG: Caught locally -> Help")
+                    # print("DEBUG: Caught locally -> Help")
                     response_message = actions_module.get_help()
                     handled_locally = True
 
@@ -52,7 +57,7 @@ def worker_thread(task_queue, history, is_speaking_event, system_busy_event):
             if not handled_locally:
                 try:
                     intent_dict = brain.get_intent(command, history)
-                    print(f"DEBUG: Clean Intent from Brain: {intent_dict}")
+                    # print(f"DEBUG: Clean Intent from Brain: {intent_dict}")
                     action_command = intent_dict.get('action', 'unknown')
                     search_query = intent_dict.get('query', "")
 
@@ -92,6 +97,9 @@ def worker_thread(task_queue, history, is_speaking_event, system_busy_event):
             #EXECUTION & CLEANUP
             # ==========================================
             if response_message: 
+                
+                console.print(Panel(f"[bold cyan]{response_message}[/bold cyan]", title="[bold blue]MONDAY[/bold blue]", border_style="blue"))
+                
                 voice.speak(response_message, is_speaking_event)
                 with task_queue.mutex:
                     task_queue.queue.clear()
@@ -123,10 +131,11 @@ def listener_thread(task_queue, is_speaking_event, system_busy_event):
         
         if command:
             if time.time() - last_speech_time < 2.0:
-                print(f"DEBUG: Ghost echo caught and destroyed.")
                 continue
 
-            
+           
+            console.print(Panel(f"[bold green]{command.capitalize()}[/bold green]", title="[bold white]ADITYA[/bold white]", border_style="green", style="dim"))
+
             system_busy_event.set()
             task_queue.put(command)
             

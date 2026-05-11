@@ -9,7 +9,7 @@ def speak(text, is_speaking_event):
     if not text: return
     try:
         is_speaking_event.set()
-        print(f"MONDAY: {text}")
+        # print(f"MONDAY: {text}")
         
         tts = gTTS(text=text, lang='en', slow=False)
         speech_file = "temp_speech.mp3"
@@ -38,7 +38,7 @@ def listen_for_command():
     try:
         print("Recognizing...")
         command = r.recognize_google(audio, language='en-in')
-        print(f"User said: {command}")
+        # print(f"User said: {command}")
         return command.lower()
     except sr.UnknownValueError:
         return None 

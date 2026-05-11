@@ -4,10 +4,10 @@ import ollama
 
 def configure_brain():
     """Wakes up the local LLM."""
-    print("DEBUG: Connecting to Local Ollama Network...")
+    # print("DEBUG: Connecting to Local Ollama Network...")
     try:
         ollama.list()
-        print("DEBUG: Local Brain Online. Model: Phi-3.")
+        # print("DEBUG: Local Brain Online. Model: Phi-3.")
     except Exception as e:
         raise ValueError(f"Ollama is not running. Please start Ollama. Details: {e}")
 
@@ -48,7 +48,7 @@ def get_intent(user_command, history):
         ], format='json', options={'temperature': 0.0})
         
         raw_text = response['message']['content'].strip()
-        print(f"DEBUG: Raw JSON from Local AI: '{raw_text}'")
+        # print(f"DEBUG: Raw JSON from Local AI: '{raw_text}'")
         return json.loads(raw_text)
         
         
@@ -69,6 +69,6 @@ if __name__ == '__main__':
             if command.lower() == 'exit':
                 break
             intent = get_intent(command, dummy_history)
-            print(f"--> Detected Intent: {intent}")
+            # print(f"--> Detected Intent: {intent}")
     except ValueError as e:
         print(f"FATAL ERROR: {e}")
