@@ -1,21 +1,23 @@
 import action as actions_module
 from rich.console import Console
 from rich.panel import Panel
-from rich.text import Text
 
 import brain, voice, sys, threading, queue, time
-console=Console()
+console = Console()
+
+# Unified list of exit triggers
+EXIT_WORDS = ['exit', 'quit', 'goodbye', 'shutdown', 'shut up']
 
 def worker_thread(task_queue, history, is_speaking_event, system_busy_event):
     print("Worker thread started.")
-    
-   
     pending_action = None 
 
     while True:
         try:
             command = task_queue.get()
-            if command is None: break
+            if command is None:
+                task_queue.task_done()
+                break
             
             cmd_text = command.lower()
             response_message = ""
@@ -25,41 +27,40 @@ def worker_thread(task_queue, history, is_speaking_event, system_busy_event):
             # CONTINUITY
             # ==========================================
             if pending_action == "youtube_search":
-                # print(f"DEBUG: Executing pending YouTube search for: {cmd_text}")
                 response_message = actions_module.search_youtube(cmd_text)
-                pending_action = None # Clear memory after doing it
+                pending_action = None 
                 handled_locally = True
 
             # ==========================================
             # FALLBACK
             # ==========================================
             if not handled_locally:
-                if any(word in cmd_text for word in ['exit', 'quit', 'goodbye', 'shutdown', 'shut up']):
+                if any(word in cmd_text for word in EXIT_WORDS):
                     voice.speak("MONDAY shutting down.", is_speaking_event)
+                    task_queue.task_done()
+                    system_busy_event.clear()
                     break
                 elif "open youtube" in cmd_text:
-                    # print("DEBUG: Caught locally -> YouTube")
                     response_message = "What would you like to search for on YouTube?"
-                    pending_action = "youtube_search" # Set short term memory!
+                    pending_action = "youtube_search"
                     handled_locally = True
                 elif "open notepad" in cmd_text:
-                    # print("DEBUG: Caught locally -> Notepad")
                     response_message = actions_module.open_notepad()
                     handled_locally = True
                 elif "help" in cmd_text or "what can you do" in cmd_text:
-                    # print("DEBUG: Caught locally -> Help")
                     response_message = actions_module.get_help()
                     handled_locally = True
 
             # ==========================================
-            #LOCAL traIN (Ollama)
+            # LOCAL BRAIN (Ollama)
             # ==========================================
             if not handled_locally:
                 try:
                     intent_dict = brain.get_intent(command, history)
-                    # print(f"DEBUG: Clean Intent from Brain: {intent_dict}")
                     action_command = intent_dict.get('action', 'unknown')
-                    search_query = intent_dict.get('query', "")
+                    
+                    # Robust Payload Extraction (Check 'query', fallback to 'key')
+                    search_query = intent_dict.get('query') or intent_dict.get('key') or ""
 
                     if action_command == "search_youtube": response_message = actions_module.search_youtube(search_query)
                     elif action_command == "search_web": response_message = actions_module.search_web(search_query)
@@ -80,12 +81,9 @@ def worker_thread(task_queue, history, is_speaking_event, system_busy_event):
                             k, v = search_query.split(":", 1)
                             response_message = actions_module.remember(k.strip(), v.strip())
                         elif " is " in search_query:
-                            # Safety net 
                             k, v = search_query.split(" is ", 1)
                             response_message = actions_module.remember(k.strip(), v.strip())
                         else:
-                            # Just save the whole phrase under a timestamped note
-                            import time
                             note_key = f"note_{int(time.time() % 1000)}"
                             response_message = actions_module.remember(note_key, search_query)
                     
@@ -94,25 +92,21 @@ def worker_thread(task_queue, history, is_speaking_event, system_busy_event):
                     response_message = "My local brain encountered an error."
 
             # ==========================================
-            #EXECUTION & CLEANUP
+            # EXECUTION & CLEANUP
             # ==========================================
             if response_message: 
-                
                 console.print(Panel(f"[bold cyan]{response_message}[/bold cyan]", title="[bold blue]MONDAY[/bold blue]", border_style="blue"))
-                
                 voice.speak(response_message, is_speaking_event)
-                with task_queue.mutex:
-                    task_queue.queue.clear()
-            
+
             history.append(f"User: {command}")
             history.append(f"MONDAY: {response_message}")
-            if len(history) > 10: history = history[-10:]
-            
-            task_queue.task_done()
-            system_busy_event.clear()
+            if len(history) > 10: 
+                history = history[-10:]
             
         except Exception as e:
             print(f"Error in worker thread: {e}")
+        finally:
+            task_queue.task_done()
             system_busy_event.clear()
 
 def listener_thread(task_queue, is_speaking_event, system_busy_event):
@@ -120,7 +114,6 @@ def listener_thread(task_queue, is_speaking_event, system_busy_event):
     last_speech_time = 0 
 
     while True:
-        
         if system_busy_event.is_set() or is_speaking_event.is_set():
             if is_speaking_event.is_set():
                 last_speech_time = time.time()
@@ -133,13 +126,13 @@ def listener_thread(task_queue, is_speaking_event, system_busy_event):
             if time.time() - last_speech_time < 2.0:
                 continue
 
-           
             console.print(Panel(f"[bold green]{command.capitalize()}[/bold green]", title="[bold white]ADITYA[/bold white]", border_style="green", style="dim"))
 
             system_busy_event.set()
             task_queue.put(command)
             
-            if command.lower() in ['exit', 'quit', 'goodbye', 'shutdown']:
+            # Matched fuzzy check with worker
+            if any(word in command.lower() for word in EXIT_WORDS):
                 task_queue.put(None)
                 break
 
@@ -147,21 +140,25 @@ def main():
     task_queue = queue.Queue()
     history = []
     
-    is_speaking_event = threading.Event() # Hardware Lock (Mouth)
-    system_busy_event = threading.Event() # Logic Lock (Brain)
+    is_speaking_event = threading.Event()
+    system_busy_event = threading.Event()
     
     try:
         brain.configure_brain()
         voice.speak("MONDAY systems are coming online.", is_speaking_event)
     except Exception as e:
-        print(f"FATAL ERROR: {e}"); sys.exit(1)
+        print(f"FATAL ERROR: {e}")
+        sys.exit(1)
 
     listener = threading.Thread(target=listener_thread, args=(task_queue, is_speaking_event, system_busy_event))
     worker = threading.Thread(target=worker_thread, args=(task_queue, history, is_speaking_event, system_busy_event))
     
     listener.daemon = worker.daemon = True
-    listener.start(); worker.start()
-    listener.join(); worker.join()
+    listener.start()
+    worker.start()
+    
+    listener.join()
+    worker.join()
     print("MONDAY has shut down.")
 
 if __name__ == "__main__":

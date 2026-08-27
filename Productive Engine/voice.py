@@ -27,7 +27,7 @@ def listen_for_command():
     """Listens for a command."""
     r = sr.Recognizer()
     with sr.Microphone() as source:
-        print("\nListening...")
+        # print("\nListening...")
         r.pause_threshold = 1
         r.adjust_for_ambient_noise(source)
         try:
@@ -36,7 +36,7 @@ def listen_for_command():
             return None 
 
     try:
-        print("Recognizing...")
+        # print("Recognizing...")
         command = r.recognize_google(audio, language='en-in')
         # print(f"User said: {command}")
         return command.lower()
